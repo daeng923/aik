@@ -295,6 +295,7 @@
       <div class="row">
         <button class="btn ok" id="btnPrintL" disabled>🖨️ Cetak</button>
         <button class="btn ok" id="btnPrintAllL" disabled>🖨️ Cetak Semua</button>
+        <button class="btn violet" id="btnDummy">🎲 Mode Contoh: Mati</button>
         <span class="hint">Jumlah pertemuan mengikuti pengaturan di menu kiri. ✏️ Klik judul pada lembar untuk mengubahnya.</span>
       </div>
     </section>
@@ -724,12 +725,37 @@ function genPresensi(k) {
   return h;
 }
 
+/* ===== MODE CONTOH (dummy) — algoritma sama dengan file lama ===== */
+var dummyMode = false, laporanData = {};
+function generateDummyPresensi(nim, n) {
+  var d = laporanData[nim];
+  if (!d || d.presensi.length !== n) {
+    var target = [n - 2, n - 1, n][Math.floor(Math.random() * 3)];
+    var presensi = [], hitung = 0;
+    for (var i = 0; i < n; i++) {
+      var sisaPertemuan = n - i, sisaHadir = target - hitung;
+      if (sisaHadir === sisaPertemuan) { presensi[i] = true; hitung++; }
+      else if (sisaHadir === 0) { presensi[i] = false; }
+      else { presensi[i] = Math.random() < sisaHadir / sisaPertemuan; if (presensi[i]) hitung++; }
+    }
+    d = laporanData[nim] = { target: target, presensi: presensi, total: hitung };
+  }
+  return d;
+}
+function toggleDummy() {
+  dummyMode = !dummyMode;
+  $("btnDummy").textContent = "🎲 Mode Contoh: " + (dummyMode ? "Hidup" : "Mati");
+  if (currentView === "laporan" && $("output").innerHTML) render();
+}
+
 function genLaporan(k, withNotice) {
   var obj = dataKelompok[k], n = jumlahPertemuan, tg = pertemuanDates[k] || {};
   var minHadir = Math.ceil(n * CONFIG.MIN_HADIR_RATIO);
   var now = new Date();
   var h = "";
-  if (withNotice && Object.keys(presensiMap).length === 0) {
+  if (withNotice && dummyMode) {
+    h += "<div class='notice'>🎲 <strong>Mode Contoh aktif:</strong> kehadiran diisi acak (bukan data nyata). Matikan sebelum mencetak laporan resmi.</div>";
+  } else if (withNotice && Object.keys(presensiMap).length === 0) {
     h += "<div class='notice'>⚠️ Belum ada data kehadiran (sheet &quot;presensi&quot;). Kolom kehadiran dikosongkan. Gunakan <strong>Import Presensi</strong>.</div>";
   }
   h += "<div class='sheet" + (n > 20 ? " dense" : "") + "'>";
@@ -744,6 +770,10 @@ function genLaporan(k, withNotice) {
   h += "<th class='c-total'>Total</th></tr></thead><tbody>";
   obj.data.forEach(function (m, idx) {
     var pr = presensiMap[m.nim], total = 0;
+    if (dummyMode) {
+      var dm = generateDummyPresensi(m.nim, n);
+      pr = dm.presensi.map(function (b) { return b ? "H" : "A"; });
+    }
     h += "<tr><td>" + (idx + 1) + "</td><td>" + esc(m.nim) + "</td><td class='c-nama'>" + esc(m.nama) + "</td>";
     for (var j = 0; j < n; j++) {
       var v = pr ? (pr[j] || "") : "";
@@ -1053,6 +1083,7 @@ function bind() {
   $("side").addEventListener("click", function (e) {
     if (e.target.closest && e.target.closest(".nav-item")) document.body.classList.remove("menu-open");
   });
+  $("btnDummy").onclick = toggleDummy;
   $("btnMoodle").onclick = openMoodle;
   $("moodleAccount").onchange = function () { $("moodlePwBox").style.display = this.checked ? "" : "none"; };
   $("btnMoodleCancel").onclick = function () { closeModal("moodleModal"); };
